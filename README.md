@@ -18,7 +18,7 @@
 ## 源码
 
 - 仓库包含左前臂、右拳套及双侧上臂的 GLB 模型。若要生成可编辑的 Blender 工程和对应的 GLB，请使用 Blender 5.3 以后台方式分别运行 build_left.py、build_right.py 和 build_upperarms.py，例如 `blender -b -P build_left.py`。
-- motion.js 负责肘部连接、双手轨迹和大招镜头。上勾参考第二段录像 42.58–43.33 秒，裂地参考 76.87–77.54 秒。第三段录像 6.50–9.36 秒对应大招镜头、能量人影和光柱，11.95–12.15 秒对应 E 技能落点框。
+- motion.js 负责肘部连接、双手轨迹和大招镜头。框。
 - 使用 Node.js、npm ci、npm test 和 npm run build 运行测试并打包单文件。preview.js 使用本机 Edge 实测启动、锁定鼠标、技能及暂停恢复。
 - 天空来自 [Kloppenheim 05 (Pure Sky)](https://polyhaven.com/a/kloppenheim_05_puresky)，作者 Greg Zaal、Jarod Guest，CC0。dome.gz 由 sky.hdr 预处理而成。
 - 参考[官方工坊说明](https://news.blizzard.com/en-gb/article/23303016/workshop-update-grants-unprecedented-power-for-creators)、[2017 年 7 月技能介绍](https://overwatch.blizzard.com/en-us/news/patch-notes/live/2017/07/)、[2019 年 10 月蓄力改动](https://overwatch.blizzard.com/en-us/news/patch-notes/live/2019/10/)及[2020 年 1 月上勾改动](https://overwatch.blizzard.com/en-us/news/patch-notes/live/2020/1/)。
