@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.glb binary
+*.hdr binary
+/ult-frame.txt -text -diff linguist-generated
+/上勾拳模拟器.html -text -diff linguist-generated

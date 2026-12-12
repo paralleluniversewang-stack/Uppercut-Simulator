@@ -1,0 +1,25 @@
+node_modules/
+.env
+.env.*
+*.log
+__pycache__/
+.DS_Store
+Thumbs.db
+
+# Local modelling files and derived caches
+*.blend
+*.blend[0-9]*
+/dome.gz
+
+# Browser and modelling test output
+/*.jpg
+/model_check.png
+/hud-frame.txt
+
+# Earlier prototypes
+/arms.glb
+/classic.glb
+/build_arms.py
+/build_classic.py
+/Breaktide.html
+/铁拳训练场.html

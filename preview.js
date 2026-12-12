@@ -1,0 +1,53 @@
+import {chromium} from 'playwright'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader']})
+try{
+  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  page.on('console',m=>console.log(m.type(),m.text().slice(0,500)))
+  page.on('pageerror',e=>console.error(e))
+  await page.goto(pathToFileURL(resolve('上勾拳模拟器.html')).href)
+  await page.waitForSelector('button#start:enabled',{timeout:18000})
+  const snap=async name=>{await page.screenshot({path:name+'.jpg',quality:88,timeout:20000});console.log(name)}
+  await snap('menu')
+  await page.click('#start')
+  await page.waitForSelector('#hud',{timeout:4000})
+  await snap('idle')
+  await page.keyboard.press('t')
+  await page.waitForTimeout(1150)
+  await snap('range')
+  await page.mouse.down({button:'right'})
+  await page.waitForTimeout(1050)
+  await snap('charge')
+  await page.mouse.up({button:'right'})
+  await page.waitForTimeout(820)
+  await snap('impact')
+  await page.keyboard.press('r')
+  await page.keyboard.press('e')
+  await page.waitForTimeout(850)
+  await page.keyboard.press('Shift')
+  await page.waitForTimeout(400)
+  await snap('air')
+  await page.keyboard.press('q')
+  await page.waitForTimeout(820)
+  await snap('ult')
+  await page.mouse.click(500,400)
+  await page.waitForTimeout(1700)
+  await page.evaluate(()=>document.exitPointerLock())
+  await page.waitForSelector('#menu')
+  console.log('paused')
+  await page.click('#help')
+  const timing=page.locator('#timing')
+  assert.equal(await timing.inputValue(),'1.4')
+  for(const value of ['1','1.73','2','1.4']){
+    await timing.fill(value)
+    assert.equal(await page.locator('#seconds').innerText(),Number(value).toFixed(2)+' 秒')
+  }
+  await snap('settings')
+  await page.click('#back')
+  await page.waitForTimeout(1350)
+  await page.click('#start')
+  await page.waitForSelector('#hud',{timeout:3000})
+  console.log('resumed')
+}finally{await browser.close()}
