@@ -13,7 +13,7 @@ try{
  await page.addInitScript(()=>{
    window.requestAnimationFrame=fn=>{window.tick=fn;return 1}
  })
- await page.goto(pathToFileURL(resolve('上勾拳模拟器.html')).href)
+ await page.goto(pathToFileURL(resolve('Re-Hanamura.html')).href)
  await page.waitForFunction(()=>!document.querySelector('#start').disabled,null,{polling:100})
  await page.evaluate(()=>document.querySelector('#start').click())
  await page.waitForFunction(()=>document.body.classList.contains('play'),null,{polling:100,timeout:3000})

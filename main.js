@@ -1,3 +1,4 @@
+import {prepareStage} from './stage.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {finish} from './surface.js'
@@ -6,7 +7,11 @@ import rightModel from './right.glb'
 import upperModel from './upperarms.glb'
 import {skillPose,shoulderRig,ultimateCamera,homeR,homeL,smooth} from './motion.js'
 import {arena} from './arena.js'
-import {Game,halfDeck} from './game.js'
+import {Game} from './game.js'
+import {hanamura} from './hanamura.js'
+import {courtyardPass} from './courtyard-pass.js'
+import {cameraClearance} from './field.js'
+import anaModel from './ana.glb'
 import {makeRange} from './range.js'
 import {sound} from './sound.js'
 import {overlay} from './overlay.js'
@@ -18,7 +23,9 @@ renderer.outputColorSpace=T.SRGBColorSpace
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.autoClear=false
 const scene=new T.Scene(),view=new T.Scene()
 const camera=new T.PerspectiveCamera(70,1,.045,1000),armCam=new T.PerspectiveCamera(70,1,.015,6)
-let background
+let background, courtyard, ocean, renderCourtyard
+const island=new T.Group()
+scene.add(island)
 const rim=new T.DirectionalLight(0xddeaff,2.05),fill=new T.DirectionalLight(0xa8ccff,.95)
 rim.position.set(-5,7,-5);fill.position.set(4,2,2)
 view.add(rim,fill,new T.HemisphereLight(0xd6f1ff,0x51343b,.52))
@@ -30,12 +37,15 @@ g.targets=false
 let active=false,started=false,muted=false,time=0,sim=0,acc=0,last=performance.now()
 let right,left,open,pulse,shake=0,swing=0,walk=0,swayX=0,swayY=0,first=true
 const events={}
-let rig,zoomHeight=12
+let rig,zoomHeight=12,armFraction=1
 const ago=s=>sim-(events[s]??-100)
 const fade=(s,len)=>Math.max(0,1-ago(s)/len)
 function resize(){
   const aspect=innerWidth/innerHeight
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,2100/innerWidth))
+  const quality=g.field?$('quality').value:'fine'
+  const ratio=quality==='film'?Math.min(Math.max(1.33,devicePixelRatio),2,3840/innerWidth):
+    quality==='fast'?Math.min(devicePixelRatio,1,1600/innerWidth):Math.min(devicePixelRatio,1.6,2100/innerWidth)
+  renderer.setPixelRatio(ratio)
   renderer.setSize(innerWidth,innerHeight,false)
   camera.aspect=armCam.aspect=aspect
   camera.updateProjectionMatrix();armCam.updateProjectionMatrix()
@@ -46,6 +56,7 @@ g.emit=(s,a,b,c)=>{
   events[s]=sim
   if(['reset','lift','fall','meteor'].includes(s))look.reset()
   if(s==='reset'){
+    range.reset()
     for(const k of Object.keys(events))delete events[k]
     shake=swing=walk=0;first=true;zoomHeight=12
   }
@@ -65,6 +76,63 @@ g.emit=(s,a,b,c)=>{
   hud.event(s,a,b,c)
 }
 function settings(show){$('intro').hidden=show;$('info').hidden=!show}
+function targetName(){
+  return g.targets?(g.human?'ana':'bots'):'none'
+}
+function quality(){
+  if(g.field){
+    const preset=$('quality').value
+    courtyard.shadows(Math.min(renderer.capabilities.maxTextureSize,
+      preset==='film'?4096:preset==='fast'?1024:2048))
+    renderCourtyard.quality=preset
+  }
+  resize()
+}
+$('quality').onchange=quality
+function chooseMap(hana){
+  if(hana&&!courtyard){
+    courtyard=hanamura(island.userData.skyLut)
+    renderCourtyard=courtyardPass(renderer)
+    // Bake the static wood and sky into the courtyard's reflections once,
+    // without the first-person arms or the moving target in the probe.
+    const probe=new T.Scene(),pm=new T.PMREMGenerator(renderer)
+    probe.add(courtyard.group)
+    courtyard.reflections=pm.fromScene(probe,.035,.1,350,{
+      size:128,position:new T.Vector3(0,2.6,4)
+    }).texture
+    pm.dispose()
+    scene.add(courtyard.group)
+  }
+  if(courtyard)courtyard.group.visible=hana
+  island.visible=!hana
+  scene.fog=hana?new T.FogExp2(0xc1c9dc,.0076):island.fog
+  scene.environment=hana?courtyard.reflections:null
+  scene.environmentIntensity=hana?.29:.11
+  renderer.toneMappingExposure=hana?1.18:1.12
+  renderer.shadowMap.enabled=hana
+  renderer.shadowMap.type=T.PCFSoftShadowMap
+  background=hana?courtyard.animate:ocean
+  g.targets=g.human=hana
+  if(hana)Object.assign(courtyard.field,courtyard.field.locations[$('origin').value])
+  g.setField(hana?courtyard.field:null)
+  quality()
+  started=false
+  document.body.classList.remove('scenic')
+  $('hanamura').setAttribute('aria-pressed',String(hana))
+  $('island').setAttribute('aria-pressed',String(!hana))
+  $('target').value=targetName()
+  $('startText').textContent='进入训练'
+  document.body.classList.toggle('hanamura',hana)
+}
+$('origin').onchange=()=>{if(g.field)chooseMap(true)}
+$('island').onclick=()=>{if(g.field)chooseMap(false)}
+$('hanamura').onclick=()=>{if(!g.field)chooseMap(true)}
+$('target').onchange=e=>{
+  const mode=e.target.value
+  if(mode!=='none')g.human=mode==='ana'
+  g.targets=mode!=='none'
+  g.bots=g.spawnBots()
+}
 $('help').onclick=()=>settings(true)
 $('back').onclick=()=>settings(false)
 $('sens').oninput=e=>$('val').value=e.target.value+'%'
@@ -91,6 +159,7 @@ function pause(){
   look.reset()
   active=false;g.keys.clear();g.buffered=null;sound('cancel')
   if(g.state==='charge')g.change('walk')
+  $('target').value=targetName()
   g.zoom=false
   document.body.classList.remove('play');$('startText').textContent='继续训练'
   if(document.pointerLockElement)document.exitPointerLock()
@@ -122,7 +191,7 @@ function applyLook(dt){
   if(g.aiming){
     if(g.state==='lift'&&!g.commit){
       g.focus.addScaledVector(g.f,-y*9).addScaledVector(g.f.cross(new T.Vector3(0,1,0)),x*9)
-      g.focus.clampScalar(.2-halfDeck,halfDeck-.2)
+      g.limitFocus()
     }
     return
   }
@@ -135,6 +204,10 @@ for(const down of [true,false]){
     if(e.code==='Escape'){if(active)pause();else settings(false);return}
     if(!active||e.repeat)return
     if(!e.altKey&&!e.metaKey)e.preventDefault()
+    if(e.code==='KeyH'&&g.field){
+      if(down&&!e.altKey&&!e.ctrlKey&&!e.metaKey)document.body.classList.toggle('scenic')
+      return
+    }
     g.input(e.code,down)
   })
   window.addEventListener(down?'mousedown':'mouseup',e=>{
@@ -207,7 +280,7 @@ function frame(now){
   }
   const step=active||!started?dt:0
   shake*=Math.exp(-step*14)
-  let fov=70
+  let fov=g.field?62:70
   if(g.state!=='fall')zoomHeight=T.MathUtils.damp(zoomHeight,g.state==='lift'&&g.zoom?25:12,12,step)
   const path=ultimateCamera(g,ago,zoomHeight)
   if(path){
@@ -215,13 +288,29 @@ function frame(now){
     else camera.position.copy(g.eye)
     camera.position.addScaledVector(g.f,-path.back)
     camera.position.y=path.y
+    if(g.field){
+      // In tight rooms the boom can be almost fully retracted. Start
+      // its clearance test at eye height so the lift never dips down.
+      const anchor=xyz.copy(g.focus).setY(g.focus.y+1.68)
+      if(g.state==='lift')anchor.lerp(g.takeEye,1-path.u)
+      const limit=cameraClearance(g.field.solids,anchor,camera.position)
+      armFraction=Math.min(limit,T.MathUtils.damp(armFraction,1,10,step))
+      camera.position.lerp(anchor,1-armFraction)
+      if(g.aiming&&armFraction<1){
+        const down=camera.position.y-g.focus.y-.83
+        const back=Math.hypot(camera.position.x-g.focus.x,camera.position.z-g.focus.z)
+        const weight=g.state==='lift'?path.u:1-smooth(0,.215,g.age)
+        path.pitch=T.MathUtils.lerp(path.pitch,-Math.atan2(down,back),weight)
+      }
+    }
     camera.rotation.set(path.pitch+shake*(Math.random()-.5),g.yaw,path.roll+shake*(Math.random()-.5),'YXZ')
     fov=path.fov
   }else{
+    armFraction=1
     camera.position.copy(g.eye)
     camera.position.y+=Math.sin(swing*2)*walk*.022
     camera.rotation.set(g.pitch+(Math.random()-.5)*shake+fade('shot',.14)*.012+fade('upper',.24)*.044-fade('slam',.14)*.06,g.yaw,shake*(Math.random()-.5),'YXZ')
-    if(!started){camera.rotation.set(-.04,.02*Math.sin(time*.18),0,'YXZ')}
+    if(!started&&!g.field){camera.rotation.set(-.04,.02*Math.sin(time*.18),0,'YXZ')}
     if(g.state==='punch')fov=84
     if(g.state==='charge')fov-=g.power*5
     if(g.carry>0)fov+=10*g.carry
@@ -231,20 +320,24 @@ function frame(now){
   view.environmentRotation.copy(camera.rotation)
   rim.position.set(-5,7,-5).applyQuaternion(camera.quaternion.clone().invert())
   range.update(active?dt:0,time,ago('meteor'));background(time,dt,camera)
-  renderer.clear();renderer.render(scene,camera)
-  if(!path||path.visible){renderer.clearDepth();renderer.render(view,armCam)}
+  renderer.clear()
+  if(g.field)renderCourtyard(scene,camera)
+  else renderer.render(scene,camera)
+  if((!path||path.visible)&&!document.body.classList.contains('scenic')){renderer.clearDepth();renderer.render(view,armCam)}
   hud.draw(active,dt,time,right,armCam,ago)
   requestAnimationFrame(frame)
 }
 async function init(){
   const loader=new GLTFLoader()
   const load=b=>loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')
-  const [update,l,r,u]=await Promise.all([arena(scene,renderer),load(leftModel),load(rightModel),load(upperModel)])
-  background=update
+  const [update,l,r,u,ana]=await Promise.all([arena(island,renderer),load(leftModel),load(rightModel),load(upperModel),load(anaModel),prepareStage()])
+  scene.fog=island.fog
+  background=ocean=update
   range.update(0,0)
   const pm=new T.PMREMGenerator(renderer)
   view.environment=pm.fromScene(scene,.015,.05,1000,{size:256,position:new T.Vector3(0,1.65,12)}).texture
   pm.dispose()
+  range.setAna(ana.scene)
   const arms=new T.Group()
   arms.add(l.scene,r.scene,u.scene)
   rig=shoulderRig(u.scene)
@@ -252,7 +345,13 @@ async function init(){
   left.scale.set(1.2,1.46,1.19);open.scale.setScalar(1.18)
   finish(arms)
   right.traverse(m=>{if(m.material?.name==='Pulse')pulse=m.material})
+  const [map,origin]=location.hash.slice(1).split('/')
+  if(map==='hanamura'){
+    if(Array.from($('origin').options).some(o=>o.value===origin))$('origin').value=origin
+    chooseMap(true)
+  }
   frame(performance.now())
+  $('choices').disabled=false
   $('start').disabled=false;$('startText').textContent='进入训练'
 }
 init().catch(err=>{console.error(err);$('error').textContent=err.message})

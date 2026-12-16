@@ -1,12 +1,14 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>上勾拳模拟器</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Re:Hanamura</title>
 <style>
 *{box-sizing:border-box;user-select:none}
-body{margin:0;overflow:hidden;color:white;background:#123254;font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif;--cyan:#62f6ff;--hot:#ff562b;--dark:#081c35}
+body{margin:0;overflow:hidden;color:white;background:#123254;font-family:"Barlow Condensed",Bahnschrift,"Microsoft YaHei UI",sans-serif;--cyan:#62f6ff;--hot:#ff562b;--dark:#081c35}
 canvas,#menu,#hud,#shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #menu{background:linear-gradient(90deg,#041934e3,#091e3e85 35%,transparent 75%),linear-gradient(0deg,#03172eb3,transparent 30%);pointer-events:auto;display:flex;flex-direction:column;justify-content:center;padding:0 7.2vw;z-index:3}
 #hud{display:none;text-shadow:0 2px 6px #071734aa;z-index:2}
 .play #hud{display:block}.play #menu{display:none}
+.play.scenic #hud,.play.scenic #fx{display:none}
+#photoKey{display:none}.hanamura #photoKey{display:inline}
 #shade{background:radial-gradient(ellipse at 50% 45%,transparent 48%,#00204342);z-index:1}
 button{color:inherit;font:inherit;cursor:pointer;border:0;background:none}
 button:hover{color:var(--cyan)}
@@ -14,7 +16,7 @@ header,footer,.brand,.row,.controls,.gear,.skill,.line,.stat,.bars{display:flex;
 header,footer{position:absolute;left:5%;right:5%;justify-content:space-between}
 header{top:5.7%}footer{bottom:5%;font-size:13px;letter-spacing:1px;color:#dcecf8}
 .brand{gap:13px;font-weight:800;letter-spacing:4px;font-size:18px;white-space:nowrap}
-.brand span{font:600 12px Bahnschrift;letter-spacing:3px;border-left:1px solid #fff6;padding-left:17px;color:#ddedfa}
+.brand span{font:600 12px "Barlow Condensed",Bahnschrift;letter-spacing:3px;border-left:1px solid #fff6;padding-left:17px;color:#ddedfa}
 .brand svg{width:56px;height:38px;filter:drop-shadow(0 2px 4px #0a284877)}
 .gear{gap:10px}
 .gear button{display:grid;place-items:center;width:44px;height:42px;border:1px solid #ffffff69;border-radius:5px;background:#041d3952}
@@ -23,7 +25,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #intro{margin-top:1vh;width:max-content}
 .over{display:flex;align-items:center;gap:10px;font-size:clamp(12px,1.1vw,18px);letter-spacing:4px;font-weight:700}
 .over:before{content:'';width:35px;height:3px;transform:skew(-20deg);background:var(--cyan)}
-h1{font:normal min(10.6vw,19vh)/1.03 Impact,"Arial Black",sans-serif;letter-spacing:-.03em;transform:skew(-10deg);margin:.12em 0 0 -.02em;text-shadow:0 4px 36px #04315b3b}
+h1{font:700 min(10.6vw,19vh)/1.03 "Barlow Condensed",Impact,"Arial Black",sans-serif;letter-spacing:-.03em;transform:skew(-10deg);margin:.12em 0 0 -.02em;text-shadow:0 4px 36px #04315b3b}
 h1 span{color:var(--cyan)}
 .sub{font-weight:600;font-size:clamp(14px,1.32vw,24px);letter-spacing:4px;margin:1.2vh 0 5.2vh}
 .row{gap:16px}
@@ -35,7 +37,7 @@ h1 span{color:var(--cyan)}
 #help{border:1px solid #edf9ff9e;background:#09223d55;width:clamp(126px,11vw,200px)}
 #help:hover{background:#09223da6}
 .controls{gap:10px}
-kbd{font:bold 13px Bahnschrift,sans-serif;min-width:25px;border:1px solid #ffffff7a;display:inline-block;padding:4px 7px;text-align:center;letter-spacing:.5px;border-radius:4px}
+kbd{font:bold 13px "Barlow Condensed",Bahnschrift,sans-serif;min-width:25px;border:1px solid #ffffff7a;display:inline-block;padding:4px 7px;text-align:center;letter-spacing:.5px;border-radius:4px}
 footer kbd:not(:first-child){margin-left:13px}
 #info{position:absolute;left:7%;top:50%;transform:translateY(-50%);background:#071c36ef;border:1px solid #aadeff40;border-radius:10px;padding:3.5vh 2.4vw;width:min(590px,86%);max-height:80%;overflow:auto;font-size:clamp(13px,1.5vh,18px);box-shadow:0 10px 80px #03183244}
 #info h2{margin:0 0 2vh;letter-spacing:2px}
@@ -56,16 +58,48 @@ footer kbd:not(:first-child){margin-left:13px}
 #help{background:#1a3154cc;border:1px solid #bde7ff;width:clamp(114px,10vw,210px)}
 #info{left:50%;transform:translate(-50%,-50%)}
 footer{text-shadow:0 2px 4px #092444}
+#choices{padding:4px;display:flex;align-items:center;gap:3px;background:#0b1a34e0;border:1px solid #dbf4ff60;border-radius:5px;box-shadow:0 6px 24px #14173344;font-weight:700;font-size:clamp(13px,1.05vw,18px);letter-spacing:.06em}
+#choices button,#choices select{color:#deefff;min-height:38px;font:inherit;cursor:pointer;border:0;border-radius:3px;padding:0 1.1em}
+#choices button:hover{color:white;background:#3775a580}
+#choices [aria-pressed=true],#choices [aria-pressed=true]:hover{background:#edf8ff;color:#10213a;box-shadow:inset 0 -3px #52e1fa}
+#choices label{border-left:1px solid #9ec3e655;margin:0 .3em 0 .6em;padding-left:1em;font-size:.92em;color:#91bbdf}
+#choices select{padding-left:.4em;padding-right:.25em;background:#142945}
+body:not(.hanamura) #quality,body:not(.hanamura) label[for=quality],body:not(.hanamura) #origin,body:not(.hanamura) label[for=origin]{display:none}
+@media(max-width:875px){#choices{max-width:94vw;flex-wrap:wrap;justify-content:center;min-width:0}#choices select{max-width:41vw}}
+#choices:disabled{opacity:.55;pointer-events:none}
+.brand,footer,.over{text-shadow:0 1px 7px #07192e,0 2px 12px #07192e88}
+body.hanamura #menu{background:linear-gradient(0deg,#11132780,transparent 34%,transparent 72%,#11162e4d),radial-gradient(ellipse at center,#13203b4d,transparent 57%)}
+body.hanamura #shade{background:radial-gradient(ellipse at 50% 45%,transparent 54%,#17172e2b)}
+body.hanamura #wallKey{display:none}
 @media(max-width:780px){footer>div:last-child{display:none}.controls{gap:4px}}
+@media(max-width:520px){#choices button{padding:0 .53em}#choices label{padding-left:.5em;margin-left:.1em}.brand{font-size:14px;letter-spacing:1px}}
 </style></head>
 <body>
 <canvas id="screen"></canvas><div id="shade"></div><canvas id="fx"></canvas>
 <section id="menu">
-<header><div class="brand"><svg viewBox="0 0 65 40" role="img" aria-label="DF" style="stroke:none;fill:currentColor"><g transform="translate(9 3) skewX(-14)"><path fill-rule="evenodd" d="M0 0H17Q29 0 29 12V22Q29 34 17 34H0ZM9 8V26H15Q20 26 20 21V13Q20 8 15 8Z"/><path d="M33 0H56L54 8H42V14H54L52 22H42V34H33Z" fill="#62f6ff"/></g></svg>上勾拳模拟器</div>
+<header><div class="brand"><svg viewBox="0 0 65 40" role="img" aria-label="DF" style="stroke:none;fill:currentColor"><g transform="translate(9 3) skewX(-14)"><path fill-rule="evenodd" d="M0 0H17Q29 0 29 12V22Q29 34 17 34H0ZM9 8V26H15Q20 26 20 21V13Q20 8 15 8Z"/><path d="M33 0H56L54 8H42V14H54L52 22H42V34H33Z" fill="#62f6ff"/></g></svg>Re:Hanamura</div>
 <div class="gear"><button id="sound" title="音效"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path id="wave" d="M16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button>
 <button id="full" title="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button></div></header>
 <div id="intro">
 <div class="over">末日铁拳 &nbsp;·&nbsp; 自由训练</div>
+<fieldset id="choices" aria-label="训练场地和目标" disabled>
+<button id="island" aria-pressed="true">工坊岛屿</button>
+<button id="hanamura" aria-pressed="false">花村</button>
+<label for="origin">起点</label><select id="origin" aria-label="花村训练起点">
+<option value="attack">进攻方 · 街机厅</option>
+<option value="town">拉面街</option>
+<option value="a" selected>A 点 · 钟楼</option>
+<option value="tea">进攻前移 · 茶室</option>
+<option value="garden">樱花庭院</option>
+<option value="b">B 点 · 大殿</option>
+<option value="defense">防守方 · 灯笼厅</option>
+</select>
+<label for="target">目标</label><select id="target">
+<option value="none">无</option><option value="ana">安娜</option><option value="bots">机器人</option>
+</select>
+<label for="quality">画质</label><select id="quality" aria-label="花村画质">
+<option value="fast">流畅</option><option value="fine" selected>精细</option><option value="film">电影</option>
+</select></fieldset>
 <div class="row"><button id="start" disabled><span id="startText">载入中</span><svg viewBox="0 0 24 24" style="stroke-width:3"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg></button>
 <button id="help"><span>操作设置</span></button></div></div>
 <div id="info" hidden><button id="back" aria-label="返回">×</button><h2>操作指南</h2>
@@ -76,13 +110,13 @@ footer{text-shadow:0 2px 4px #092444}
 <div class="line"><kbd>E</kbd><b>裂地重拳</b>空中俯视选点，滞空越久伤害越高</div>
 <div class="line"><kbd>Q</kbd><b>毁天灭地</b>移动选点，右键拉远，左键落下</div>
 <div class="line"><kbd>V / R</kbd><b>近战 / 重置</b>重置会回到起点并刷新技能与靶位</div>
-<div class="line"><kbd>T / B</kbd><b>场地</b>切换训练靶 / 练习墙</div>
+<div class="line"><kbd>T / B</kbd><b>场地</b>显示或隐藏训练靶 / 岛屿练习墙</div>
 <div class="line"><kbd>F / Esc</kbd><b>训练选项</b>切换无冷却 / 暂停</div>
 <label class="line">满蓄力时间<input type="range" id="timing" min="1" max="2" step="0.01" value="1.4" aria-label="满蓄力时间（秒）"><output id="seconds" for="timing">1.40 秒</output></label>
 <label class="line">鼠标灵敏度<input type="range" id="sens" min="10" max="220" value="100"><output id="val">100%</output></label>
 </div>
 <div id="error"></div>
-<footer><div class="controls"><kbd>W A S D</kbd>移动<kbd>空格</kbd>跳跃<kbd>ESC</kbd>暂停</div><div class="controls"><kbd>T</kbd>训练靶<kbd>B</kbd>练习墙<kbd>F</kbd>无冷却</div></footer>
+<footer><div class="controls"><kbd>W A S D</kbd>移动<kbd>空格</kbd>跳跃<kbd>ESC</kbd>暂停</div><div class="controls"><kbd>T</kbd>训练靶<span id="wallKey"><kbd>B</kbd> 练习墙</span><span id="photoKey"><kbd>H</kbd> 隐藏手臂和界面</span><kbd>F</kbd>无冷却</div></footer>
 </section>
 <section id="hud">
 <div id="toast"></div>

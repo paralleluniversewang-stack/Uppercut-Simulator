@@ -1,12 +1,50 @@
 import * as T from 'three'
 import {halfDeck,wall} from './game.js'
+import {halfSpanX,halfSpanZ,inside} from './field.js'
 
 // 11.95–12.15 s in the aerial clip. The sight is just behind the short
 // edge of the fan. Keep the reticle fixed to the same point used by E.
 export function createGuide(scene,g){
   const geometry=new T.PlaneGeometry(10,8.6).translate(0,4.15,0)
+  // The bridge and the passage underneath share XZ coordinates. Only draw
+  // the fan on the level of this landing, never in open space past a ledge.
+  const size=1536,mask=new Uint8Array(size*size)
+  const surface=new T.DataTexture(mask,size,size,T.RedFormat)
+  surface.magFilter=surface.minFilter=T.LinearFilter
+  let lastField,lastLevel
+  function markSurface(field,level){
+    if(field===lastField&&level===lastLevel)return
+    lastField=field
+    lastLevel=level
+    const half=field.halfSize??halfDeck
+    const cell=value=>Math.round(T.MathUtils.clamp(.5+value/(2*half),0,1)*size)
+    mask.fill(0)
+    if(level<.001){
+      for(let i=0;i<size;i++){
+        const x=((i+.5)/size-.5)*2*half
+        if(Math.abs(x)<=halfDeck)for(let j=cell(field.minZ(x));j<cell(halfDeck);j++)mask[j*size+i]=255
+      }
+    }else for(const s of field.solids){
+      if(Math.abs(s.h-level)>.045)continue
+      const w=halfSpanX(s),d=halfSpanZ(s)
+      const l=cell(s.x-w),r=cell(s.x+w),end=cell(s.z+d)
+      for(let j=cell(s.z-d);j<end;j++){
+        if(s.cos===undefined)mask.fill(255,j*size+l,j*size+r)
+        else{
+          // Test texel centres, not the empty corners of a rotated deck's bounds.
+          const z=((j+.5)/size-.5)*2*half
+          for(let i=l;i<r;i++){
+            const x=((i+.5)/size-.5)*2*half
+            if(inside(s,x,z))mask[j*size+i]=255
+          }
+        }
+      }
+    }
+    surface.needsUpdate=true
+  }
   const uniforms={
     clock:{value:0},limit:{value:halfDeck},barrier:{value:false},
+    onLevel:{value:null},
     panel:{value:new T.Vector4(wall.x,wall.z,wall.w*.5,wall.d*.5)}
   }
   const material=new T.ShaderMaterial({
@@ -24,6 +62,7 @@ export function createGuide(scene,g){
       varying vec2 plane,world;
       uniform float clock,limit;
       uniform bool barrier;
+      uniform sampler2D onLevel;
       uniform vec4 panel;
       float roundMax(float a,float b,float r){
         return max(a,b)+.25*r*pow(max(1.-abs(a-b)/r,0.),2.);
@@ -38,6 +77,8 @@ export function createGuide(scene,g){
         // Clip to the physical surface, even when the player's view is
         // steep enough to see over the top of the practice wall.
         if(max(abs(world.x),abs(world.y))>limit || d>.4)discard;
+        float coverage=texture2D(onLevel,world/(2.*limit)+.5).r;
+        if(coverage<.005)discard;
         if(barrier){
           vec2 a=cameraPosition.xz-panel.xy;
           vec2 b=world-panel.xy;
@@ -61,11 +102,13 @@ export function createGuide(scene,g){
         vec3 rim=mix(vec3(.06,.21,1.),vec3(.12,.74,1.48),hot);
         vec3 col=mix(vec3(.022,.087,.73),rim,max(edge,hot));
         float opacity=inner*.155+halo*.34*pulse+edge*.85+trim+tip*.9;
-        gl_FragColor=vec4(col,min(.98,opacity));
+        gl_FragColor=vec4(col,min(.98,opacity)*coverage);
         #include <colorspace_fragment>
       }`
   })
   const fan=new T.Mesh(geometry,material)
+  const unmasked=new T.DataTexture(new Uint8Array([255]),1,1,T.RedFormat)
+  unmasked.needsUpdate=true
   fan.name='Slam landing preview'
   fan.rotation.order='YXZ'
   fan.rotation.x=-Math.PI/2
@@ -81,12 +124,15 @@ export function createGuide(scene,g){
     fan.visible=false
     if(!g.canTargetSlam)return
     const dest=g.slamTarget()
-    if(Math.max(Math.abs(dest.x),Math.abs(dest.z))>halfDeck)return
+    if(!g.onDeck(dest))return
+    uniforms.limit.value=g.field?.halfSize??halfDeck
     if(g.barrier){
       ray.origin.copy(g.eye);ray.lookAt(dest)
       if(ray.intersectBox(panel,intersect) && ray.origin.distanceToSquared(intersect)<=ray.origin.distanceToSquared(dest))return
     }
-    fan.position.copy(dest).setY(.02)
+    if(g.field?.minZ)markSurface(g.field,dest.y)
+    uniforms.onLevel.value=g.field?.minZ?surface:unmasked
+    fan.position.copy(dest).y+=.02
     fan.rotation.y=g.yaw
     uniforms.clock.value=time
     uniforms.barrier.value=g.barrier

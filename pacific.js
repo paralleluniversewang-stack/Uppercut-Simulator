@@ -34,6 +34,8 @@ export async function pacific(scene,time,noise){
   const texture=new T.DataTexture(rgba,4096,1024,T.RGBAFormat)
   texture.wrapS=T.RepeatWrapping;texture.magFilter=T.LinearFilter
   texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.needsUpdate=true
+  // Reuse the decoded HDR sky on the second map.
+  scene.userData.skyLut=texture
   const uniforms={skyLut:{value:texture},time,noiseMap:{value:noise}}
   const sky=new T.Mesh(new T.SphereGeometry(460,64,32),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,

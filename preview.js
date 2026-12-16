@@ -7,7 +7,7 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:720}})
   page.on('console',m=>console.log(m.type(),m.text().slice(0,500)))
   page.on('pageerror',e=>console.error(e))
-  await page.goto(pathToFileURL(resolve('上勾拳模拟器.html')).href)
+  await page.goto(pathToFileURL(resolve('Re-Hanamura.html')).href)
   await page.waitForSelector('button#start:enabled',{timeout:18000})
   const snap=async name=>{await page.screenshot({path:name+'.jpg',quality:88,timeout:20000});console.log(name)}
   await snap('menu')

@@ -111,8 +111,9 @@ export const riseTime=.51,fallTime=.86
 // an oblique view, descend immediately after selection, hold on the beam.
 export function ultimateCamera(g,ago,zoom){
   const a=g.age,lerp=MathUtils.lerp
-  const distance=.68*zoom,altitude=.61*zoom
-  const angle=-Math.atan2(altitude-.83,distance)
+  const floor=g.focus?.y||0
+  const distance=.68*zoom,altitude=.61*zoom+floor
+  const angle=-Math.atan2(.61*zoom-.83,distance)
   if(g.state==='lift'){
     const pull=smooth(0,.15,a),u=smooth(.15,riseTime,a)
     return {u,back:lerp(2.65*pull,distance,u),
@@ -122,13 +123,13 @@ export function ultimateCamera(g,ago,zoom){
   }
   if(g.state==='fall'){
     const t=smooth(0,.215,a)
-    return {u:1,back:lerp(distance,5.2,t),y:lerp(altitude,1.83,t),
+    return {u:1,back:lerp(distance,5.2,t),y:lerp(altitude,1.83+floor,t),
       pitch:lerp(angle,-.133,t),roll:0,fov:70,visible:false}
   }
   const age=ago('meteor')
   if(age<.52&&g.state==='walk'){
     const t=smooth(.255,.52,age)
-    return {u:1,back:5.2*(1-t),y:lerp(1.83,g.eye.y,t)-.21*Math.sin(Math.PI*smooth(0,.27,age)),
+    return {u:1,back:5.2*(1-t),y:lerp(1.83+floor,g.eye.y,t)-.21*Math.sin(Math.PI*smooth(0,.27,age)),
       pitch:lerp(-.133,g.pitch,t),roll:0,fov:70,visible:age>=.403}
   }
 }

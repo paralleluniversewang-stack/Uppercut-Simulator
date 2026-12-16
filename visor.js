@@ -37,7 +37,7 @@ export function visor(c,w,h,g,t){
   const s=Math.min(h/720,w/1100)
   const draw=(str,x,y,size,col='white',align='left')=>{
     c.fillStyle=col;c.textAlign=align
-    c.font='italic 600 '+size+'px Bahnschrift, Arial,sans-serif'
+    c.font='italic 600 '+size+'px "Barlow Condensed",Bahnschrift, Arial,sans-serif'
     c.fillText(str,x,y)
   }
   c.save()

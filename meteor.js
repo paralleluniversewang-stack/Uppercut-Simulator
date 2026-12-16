@@ -9,7 +9,7 @@ export function meteor(scene,g){
   const body=createGhost(scene,g)
   const group=new T.Group()
   scene.add(group)
-  const u={clock:{value:0},phase:{value:0},flash:{value:0},fade:{value:1},heat:{value:0}}
+  const u={limit:{value:halfDeck},clock:{value:0},phase:{value:0},flash:{value:0},fade:{value:1},heat:{value:0}}
   function part(geometry,fragmentShader){
     const m=new T.Mesh(geometry,new T.ShaderMaterial({
       uniforms:u,transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide,
@@ -17,7 +17,7 @@ export function meteor(scene,g){
         void main(){v=uv;world=(modelMatrix*vec4(position,1.)).xyz;n=normalize(mat3(modelMatrix)*normal);
           gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
       fragmentShader:`varying vec2 v;varying vec3 world;varying vec3 n;
-        uniform float clock,phase,flash,fade,heat;
+        uniform float limit,clock,phase,flash,fade,heat;
         void main(){
         ${fragmentShader}
         #include <colorspace_fragment>
@@ -26,7 +26,7 @@ export function meteor(scene,g){
     group.add(m);return m
   }
   const floor=part(new T.PlaneGeometry(17,17),`
-    if(max(abs(world.x),abs(world.z))>${halfDeck.toFixed(1)}) discard;
+    if(max(abs(world.x),abs(world.z))>limit) discard;
     vec2 p=(v-.5)*17.;
     float d=length(p),a=atan(p.x,p.y);
     float aa=max(.008,fwidth(d));
@@ -82,6 +82,7 @@ export function meteor(scene,g){
     group.position.copy(g.focus)
     bolt.rotation.y=g.yaw
     bolt.visible=landed
+    u.limit.value=g.field?.halfSize??halfDeck
     u.clock.value=landed?impactAge:a
     u.phase.value=lift?0:smooth(0,.24,a)
     u.flash.value=smooth(-.047,.028,dt)*(1-smooth(.085,.22,dt))

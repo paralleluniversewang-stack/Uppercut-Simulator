@@ -21,6 +21,50 @@ function ring(parent,r,thick,color,opacity=1,arc=pi*2){
   return m
 }
 export function makeRange(scene,g){
+  let ana
+  function setAna(model){
+    const root=new T.Group()
+    root.add(model)
+    root.visible=false
+    scene.add(root)
+    const paint=new Map()
+    const rim=new T.MeshBasicMaterial({color:0xff3810,side:T.BackSide,toneMapped:false,
+      stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc,depthWrite:false})
+    rim.onBeforeCompile=s=>{
+      s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',
+        'vec3 transformed=position+normal*0.0075;')
+    }
+    const surfaces=[]
+    model.traverse(m=>{if(m.isMesh)surfaces.push(m)})
+    for(const m of surfaces){
+      m.castShadow=m.receiveShadow=true
+      Object.assign(m.material,{stencilWrite:true,stencilRef:1,stencilZPass:T.ReplaceStencilOp})
+      if(!paint.has(m.material))paint.set(m.material,m.material.emissive.clone())
+      const line=new T.Mesh(m.geometry,rim)
+      m.add(line)
+      line.renderOrder=2
+    }
+    const upper=model.getObjectByName('AnaUpper'),head=model.getObjectByName('AnaHead')
+    const coat=model.getObjectByName('AnaCoat')
+    ana=(time)=>{
+      const b=g.bots[0]
+      root.visible=g.human&&g.targets&&b?.hp>0
+      if(!root.visible)return
+      rim.visible=!!g.field
+      const breath=Math.sin(time*2.28),flutter=Math.sin(time*1.72)
+      root.position.copy(b.p)
+      root.rotation.y=Math.atan2(g.p.x-b.p.x,g.p.z-b.p.z)
+      upper.position.y=.91+breath*.004
+      upper.rotation.x=-b.flash*1.32+breath*.008
+      head.position.y=1.42+breath*.005
+      head.position.z=upper.rotation.x*.51
+      head.rotation.x=upper.rotation.x-.035
+      head.rotation.y=flutter*.035
+      coat.rotation.x=.019*flutter-Math.min(.21,Math.hypot(b.v.x,b.v.z)*.01)
+      for(const [material,base] of paint)
+        material.emissive.setRGB(base.r+b.flash*6,base.g+b.flash,base.b+b.flash*.4)
+    }
+  }
   const bots=g.bots.map(()=>{
     const o=drone()
     const shadow=mesh(scene,new T.CircleGeometry(.69,32),0x001a34,0,.015,0,false)
@@ -97,17 +141,23 @@ export function makeRange(scene,g){
     barrier.visible=g.barrier
     updateMeteor(impactAge)
     guide(time)
+    ana?.(time)
     bots.forEach(({o,shadow},i)=>{
       const b=g.bots[i]
-      o.visible=shadow.visible=g.targets&&b.hp>0
+      shadow.visible=!!(g.targets&&b?.hp>0)
+      o.visible=shadow.visible&&!g.human
+      if(shadow.visible){
+        const floor=g.floorAt(b.p.x,b.p.z,b.p.y+.01)
+        const height=Math.max(0,b.p.y-floor)
+        shadow.position.set(b.p.x,floor+.016,b.p.z)
+        shadow.scale.set(g.human?.52:1,g.human?.3:.69,1).multiplyScalar(1+height*.05)
+        shadow.material.opacity=(g.human?.23:.32)/(1+height)
+      }
       if(!o.visible)return
       o.userData.animate(time+i*1.3)
       o.position.copy(b.p);o.rotation.y=Math.atan2(g.p.x-b.p.x,g.p.z-b.p.z)
       o.rotation.x=b.flash*1.5
       o.traverse(m=>{if(m.material?.emissive)m.material.emissive.setRGB(b.flash*7,b.flash*2,b.flash)})
-      shadow.position.set(b.p.x,.016,b.p.z)
-      shadow.scale.setScalar(1+Math.max(0,b.p.y)*.05)
-      shadow.material.opacity=.32/(1+Math.max(0,b.p.y))
     })
     let j=0
     for(let i=bits.length-1;i>=0;i--){
@@ -134,5 +184,12 @@ export function makeRange(scene,g){
   function cameraClose(p){
     return !g.aiming&&p.distanceToSquared(g.eye)<.56
   }
-  return {update,blast,shock}
+  function reset(){
+    bits.length=0
+    for(const {m} of [...waves,...arcs]){
+      scene.remove(m);m.geometry.dispose();m.material.dispose()
+    }
+    waves.length=arcs.length=0
+  }
+  return {update,blast,shock,setAna,reset}
 }

@@ -13,7 +13,11 @@ if(!existsSync('dome.gz')){
   }
   writeFileSync('dome.gz',gzipSync(packed))
 }
-const bundle=await build({entryPoints:['main.js'],bundle:true,write:false,minify:true,loader:{'.glb':'binary','.gz':'binary'},target:'es2020',legalComments:'inline'})
+import {stageDefines,notices} from './stage-assets.js'
+const bundle=await build({entryPoints:['main.js'],define:stageDefines(),bundle:true,write:false,minify:true,loader:{'.glb':'binary','.gz':'binary'},target:'es2020',legalComments:'inline'})
 const html=readFileSync('ui.html','utf8')
-const license=readFileSync('node_modules/three/LICENSE','utf8')
-writeFileSync('上勾拳模拟器.html',html.replace('<!--script-->',()=>'<script>'+bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>\n<!--'+license+'-->'))
+const license=(readFileSync('node_modules/three/LICENSE','utf8')+'\n'+notices()).replaceAll('--','- -')
+const offline=html.replace('<!--script-->',()=>'<script>'+bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>\n<!--'+license+'-->')
+writeFileSync('Re-Hanamura.html',offline)
+// Existing local bookmarks keep working without shipping a second large bundle.
+if(existsSync('上勾拳模拟器.html'))writeFileSync('上勾拳模拟器.html',offline)

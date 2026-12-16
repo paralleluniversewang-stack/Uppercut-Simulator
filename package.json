@@ -1,7 +1,7 @@
 {
-  "name": "uppercut-simulator",
+  "name": "re-hanamura",
   "version": "1.0.0",
-  "description": "",
+  "description": "Re:Hanamura | 可离线运行的花村第一人称自由训练场",
   "scripts": {
     "build": "node build.js",
     "test": "node --test game.test.js"

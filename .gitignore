@@ -10,6 +10,10 @@ Thumbs.db
 *.blend
 *.blend[0-9]*
 /dome.gz
+/cinema/cache/
+
+# Local copy for bookmarks created before the rename
+/上勾拳模拟器.html
 
 # Browser and modelling test output
 /*.jpg

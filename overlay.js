@@ -21,14 +21,14 @@ export function overlay(g,camera){
       flash=.16
       const prior=pop.find(p=>p.bot===a&&p.life>.56&&p.skill===skill)
       if(prior)prior.n+=b
-      else pop.push({p:a.p.clone().add(new Vector3(0,2.5,0)),bot:a,n:b,life:.72,skill})
+      else pop.push({p:a.p.clone().add(new Vector3(0,g.human?1.96:2.5,0)),bot:a,n:b,life:.72,skill})
     }
   }
   function line(a,b,d,e,col,width=2){
     c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.strokeStyle=col;c.lineWidth=width;c.stroke()
   }
   function label(s,a,b,size=15,col='#fff'){
-    c.fillStyle=col;c.textAlign='center';c.font='bold '+size+'px Bahnschrift, Microsoft YaHei UI, sans-serif'
+    c.fillStyle=col;c.textAlign='center';c.font='bold '+size+'px "Barlow Condensed",Bahnschrift, Microsoft YaHei UI, sans-serif'
     c.shadowColor='#061939';c.shadowBlur=4;c.fillText(s,a,b);c.shadowBlur=0
   }
   function screen(v,cam=camera){
@@ -111,10 +111,10 @@ export function overlay(g,camera){
     transition(t,ago)
     visor(c,w,h,g,t)
     for(const b of g.active){
-      if(g.barrier&&!g.clear(b)&&!g.aiming)continue
-      const [a,u,out]=screen(b.p.clone().add(new Vector3(0,2.33,0)))
+      if(!g.aiming&&!g.clear(b))continue
+      const [a,u,out]=screen(b.p.clone().add(new Vector3(0,g.human?1.83:2.33,0)))
       if(out||!g.aiming&&b.p.distanceTo(g.p)<1.3)continue
-      const width=Math.max(32,Math.min(90,h*1.04/b.p.distanceTo(camera.position)))
+      const width=Math.max(32,Math.min(g.human?h*.088:90,h*1.04/b.p.distanceTo(camera.position)))
       c.fillStyle='#1a2639ce';c.fillRect(a-width/2-1,u-1,width+2,7)
       c.fillStyle='#ff382c';c.fillRect(a-width/2,u,width*b.hp/200,5)
       for(let j=1;j<8;j++){c.fillStyle='#1c1724a8';c.fillRect(a-width/2+width*j/8,u,1,5)}
@@ -154,7 +154,7 @@ export function overlay(g,camera){
       const damage=g.slamDamage
       label(String(damage),x,y+Math.max(32,h*.053),22,damage===125?'#ffda66':'#fff')
     }
-    if(kill>0)label('消灭了  训练机器人    '+g.kills,x,y+108,19,'#fff3bf')
+    if(kill>0)label('消灭了  '+(g.human?'安娜':'训练机器人')+'    '+g.kills,x,y+108,19,'#fff3bf')
     for(let i=0;i<4;i++){
       const a=Math.PI*.5*i,dx=Math.cos(a),dy=Math.sin(a)
       for(const [width,col] of [[3,'#530a2788'],[1.5,'#ff617b']])

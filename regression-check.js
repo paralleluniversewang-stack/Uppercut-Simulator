@@ -106,7 +106,7 @@ try{
     await page.evaluate(()=>document.getElementById('start').click())
     await page.waitForFunction(()=>document.body.classList.contains('play'),null,{polling:100,timeout:4000})
   }
-  await page.goto(new URL('上勾拳模拟器.html',import.meta.url).href)
+  await page.goto(new URL('Re-Hanamura.html',import.meta.url).href)
   await page.waitForFunction(()=>!document.getElementById('start').disabled,null,{polling:100})
   await launch()
   const slam=await page.evaluate(()=>window.check.slam())
